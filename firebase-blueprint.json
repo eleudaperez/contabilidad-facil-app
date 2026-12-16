@@ -1,0 +1,222 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User account information and active role",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string" },
+        "displayName": { "type": "string" },
+        "role": { "type": "string", "enum": ["contador", "cliente"] },
+        "planId": { "type": "string", "enum": ["emprendedor", "empresa_pro", "firma_contable"] },
+        "createdAt": { "type": "string" },
+        "migratedAt": { "type": "string" }
+      },
+      "required": ["uid", "email"]
+    },
+    "Company": {
+      "title": "Company",
+      "description": "Company fiscal entity registered by user",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "rif": { "type": "string" },
+        "address": { "type": "string" },
+        "phone": { "type": "string" },
+        "email": { "type": "string" },
+        "businessType": { "type": "string" },
+        "isSpecialTaxpayer": { "type": "boolean" },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["id", "name", "rif"]
+    },
+    "JournalEntry": {
+      "title": "JournalEntry",
+      "description": "Double-entry bookkeeping journal record",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "companyId": { "type": "string" },
+        "entryNumber": { "type": "number" },
+        "date": { "type": "string" },
+        "description": { "type": "string" },
+        "referenceDoc": { "type": "string" },
+        "amountVES": { "type": "number" },
+        "bcvRate": { "type": "number" },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["id", "companyId", "date", "description", "amountVES"]
+    },
+    "FiscalInvoice": {
+      "title": "FiscalInvoice",
+      "description": "SENIAT fiscal book entry for sales or purchases",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "companyId": { "type": "string" },
+        "book": { "type": "string", "enum": ["VENTAS", "COMPRAS"] },
+        "invoiceNumber": { "type": "string" },
+        "partyRif": { "type": "string" },
+        "partyName": { "type": "string" },
+        "totalWithVat": { "type": "number" },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["id", "companyId", "book", "invoiceNumber", "totalWithVat"]
+    },
+    "IslrRetention": {
+      "title": "IslrRetention",
+      "description": "SENIAT Decreto 1.808 ISLR income tax withholding voucher record",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "companyId": { "type": "string" },
+        "voucherNumber": { "type": "string" },
+        "issueDate": { "type": "string" },
+        "fiscalPeriod": { "type": "string" },
+        "subjectType": { "type": "string", "enum": ["PNR", "PJD", "PNNR", "PJND"] },
+        "beneficiaryName": { "type": "string" },
+        "beneficiaryRif": { "type": "string" },
+        "conceptCode": { "type": "string" },
+        "taxableBaseVES": { "type": "number" },
+        "retentionRate": { "type": "number" },
+        "utValueVES": { "type": "number" },
+        "sustraendoVES": { "type": "number" },
+        "retainedAmountVES": { "type": "number" },
+        "netPayableVES": { "type": "number" },
+        "status": { "type": "string", "enum": ["pendiente_enterar", "enterada"] },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["id", "companyId", "voucherNumber", "beneficiaryRif", "retainedAmountVES"]
+    },
+    "CashBox": {
+      "title": "CashBox",
+      "description": "Company cash box configuration (Caja General, Caja Chica, Caja en Divisas)",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "companyId": { "type": "string" },
+        "name": { "type": "string" },
+        "type": { "type": "string", "enum": ["caja_general", "caja_chica", "caja_divisas"] },
+        "currency": { "type": "string", "enum": ["VES", "USD"] },
+        "accountCode": { "type": "string" },
+        "openingBalance": { "type": "number" },
+        "assignedFundVES": { "type": "number" },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["id", "companyId", "name", "type", "currency", "accountCode"]
+    },
+    "CashMovement": {
+      "title": "CashMovement",
+      "description": "Cash inflow, outflow, or petty cash replenishment transaction",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "companyId": { "type": "string" },
+        "cashBoxId": { "type": "string" },
+        "date": { "type": "string" },
+        "type": { "type": "string", "enum": ["ingreso", "egreso", "reposicion", "ajuste_arqueo"] },
+        "concept": { "type": "string" },
+        "amount": { "type": "number" },
+        "currency": { "type": "string", "enum": ["VES", "USD"] },
+        "amountVES": { "type": "number" },
+        "supportType": { "type": "string" },
+        "journalEntryId": { "type": "string" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "companyId", "cashBoxId", "date", "type", "concept", "amount", "currency"]
+    },
+    "CashCount": {
+      "title": "CashCount",
+      "description": "Physical cash count (Arqueo de Caja) vs book balance record",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "companyId": { "type": "string" },
+        "cashBoxId": { "type": "string" },
+        "date": { "type": "string" },
+        "currency": { "type": "string", "enum": ["VES", "USD"] },
+        "bookBalance": { "type": "number" },
+        "countedBalance": { "type": "number" },
+        "difference": { "type": "number" },
+        "status": { "type": "string", "enum": ["cuadrado", "sobrante", "faltante"] },
+        "adjustmentJournalEntryId": { "type": "string" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "companyId", "cashBoxId", "date", "bookBalance", "countedBalance", "status"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profile document isolated by UID"
+    },
+    "/users/{userId}/companies/{companyId}": {
+      "schema": { "$ref": "#/entities/Company" },
+      "description": "Companies belonging to the authenticated user"
+    },
+    "/users/{userId}/companies/{companyId}/journalEntries/{entryId}": {
+      "schema": { "$ref": "#/entities/JournalEntry" },
+      "description": "Journal entries for the company"
+    },
+    "/users/{userId}/companies/{companyId}/invoices/{invoiceId}": {
+      "schema": { "$ref": "#/entities/FiscalInvoice" },
+      "description": "Fiscal invoices for sales and purchases"
+    },
+    "/users/{userId}/companies/{companyId}/inventory/{itemId}": {
+      "schema": { "$ref": "#/entities/Company" },
+      "description": "Inventory items for weighted average cost calculation"
+    },
+    "/users/{userId}/companies/{companyId}/bankStatements/{statementId}": {
+      "schema": { "$ref": "#/entities/Company" },
+      "description": "Bank reconciliation records"
+    },
+    "/users/{userId}/companies/{companyId}/obligations/{obligationId}": {
+      "schema": { "$ref": "#/entities/Company" },
+      "description": "Parafiscal, municipal and SENIAT obligations"
+    },
+    "/users/{userId}/companies/{companyId}/accounts/{accountCode}": {
+      "schema": { "$ref": "#/entities/Company" },
+      "description": "Custom chart of accounts"
+    },
+    "/users/{userId}/companies/{companyId}/employees/{employeeId}": {
+      "schema": { "$ref": "#/entities/Company" },
+      "description": "Company employees and labor profile under LOTTT"
+    },
+    "/users/{userId}/companies/{companyId}/payrolls/{payrollId}": {
+      "schema": { "$ref": "#/entities/Company" },
+      "description": "Payroll periods and individual slips"
+    },
+    "/users/{userId}/companies/{companyId}/advances/{advanceId}": {
+      "schema": { "$ref": "#/entities/Company" },
+      "description": "Severance and profit sharing advances"
+    },
+    "/users/{userId}/companies/{companyId}/settlements/{settlementId}": {
+      "schema": { "$ref": "#/entities/Company" },
+      "description": "Labor settlement and severance final calculations"
+    },
+    "/users/{userId}/companies/{companyId}/islrRetentions/{retentionId}": {
+      "schema": { "$ref": "#/entities/IslrRetention" },
+      "description": "Decreto 1.808 ISLR withholding vouchers and status"
+    },
+    "/users/{userId}/companies/{companyId}/cashBoxes/{cashBoxId}": {
+      "schema": { "$ref": "#/entities/CashBox" },
+      "description": "Cash boxes (General, Chica, Divisas USD)"
+    },
+    "/users/{userId}/companies/{companyId}/cashMovements/{movementId}": {
+      "schema": { "$ref": "#/entities/CashMovement" },
+      "description": "Cash box inflows, outflows and petty cash replenishments"
+    },
+    "/users/{userId}/companies/{companyId}/cashCounts/{countId}": {
+      "schema": { "$ref": "#/entities/CashCount" },
+      "description": "Physical cash counts (Arqueos de Caja)"
+    }
+  }
+}

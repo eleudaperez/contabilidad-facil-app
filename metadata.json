@@ -1,0 +1,7 @@
+{
+  "namede": "Contabilidad Fácil - Sistema Contable SENIAT Venezuela",
+  "description": "Motor contable venezolano para llevar libros contables, compras, ventas, estados financieros y declaraciones bajo normativa SENIAT 2026.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
+de

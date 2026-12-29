@@ -11,7 +11,6 @@ import {
   GoogleAuthProvider,
 } from 'firebase/auth';
 import { auth } from '../services/firebase';
-import { StorageService } from '../services/storageService';
 import {
   ShieldCheck,
   Lock,
@@ -22,21 +21,74 @@ import {
   ArrowRight,
   Database,
   Play,
+  Send,
+  Layers,
+  X,
+  CheckCircle2,
+  TrendingUp,
 } from 'lucide-react';
 import { BrandLogo } from './BrandLogo';
 
 interface Props {
   onExportBackup: () => void;
   onEnterDemoMode: () => void;
+  telegramUrl?: string;
 }
 
-export const AuthScreen: React.FC<Props> = ({ onExportBackup, onEnterDemoMode }) => {
+const PLANS = [
+  {
+    name: 'Demo Abierto',
+    price: 'Gratis',
+    badge: 'v2026.12',
+    summary: 'Prueba el motor contable en tu navegador con datos de ejemplo.',
+    features: [
+      'Empresa de ejemplo (Inversiones El Ávila, C.A.)',
+      'Exploración de Libros, Fiscal SENIAT y Nómina',
+      'Respaldo local JSON antes de migrar',
+    ],
+    cta: 'Entrar en Modo Demo',
+    highlight: false,
+  },
+  {
+    name: 'Empresa',
+    price: 'Consultar',
+    badge: 'Más elegido',
+    summary: 'Operación diaria, caja bimonetaria e impuestos para un negocio.',
+    features: [
+      'IVA, ISLR, Forma 30, IGTF y retenciones',
+      'Conciliación bancaria e inventario CPP',
+      'Exportación a Sheets, Office, PDF e impresión',
+    ],
+    cta: 'Solicitar por Telegram',
+    highlight: true,
+  },
+  {
+    name: 'Firma Contable',
+    price: 'Consultar',
+    badge: 'Multiempresa',
+    summary: 'Control de cartera, auditoría por lapso y soporte prioritario.',
+    features: [
+      'Gestión multiempresa con respaldo en nube',
+      'Nómina, prestaciones y obligaciones laborales',
+      'Canal directo de alertas y acompañamiento',
+    ],
+    cta: 'Hablar con Ventas',
+    highlight: false,
+  },
+];
+
+export const AuthScreen: React.FC<Props> = ({
+  onExportBackup,
+  onEnterDemoMode,
+  telegramUrl = 'https://t.me/',
+}) => {
   const [isRegister, setIsRegister] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const [showPlansModal, setShowPlansModal] = useState(false);
 
   const handleEmailAuth = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -68,16 +120,22 @@ export const AuthScreen: React.FC<Props> = ({ onExportBackup, onEnterDemoMode })
       console.error('Auth error:', err);
       let userFriendly = 'Ocurrió un error al autenticar.';
       const code = err.code || '';
-      if (code === 'auth/user-not-found' || code === 'auth/wrong-password' || code === 'auth/invalid-credential') {
+      if (
+        code === 'auth/user-not-found' ||
+        code === 'auth/wrong-password' ||
+        code === 'auth/invalid-credential'
+      ) {
         userFriendly = 'Correo electrónico o contraseña incorrectos.';
       } else if (code === 'auth/email-already-in-use') {
         userFriendly = 'Este correo ya está registrado. Intente iniciar sesión en su lugar.';
       } else if (code === 'auth/invalid-email') {
         userFriendly = 'El formato del correo electrónico no es válido.';
       } else if (code === 'auth/weak-password') {
-        userFriendly = 'La contraseña es muy débil. Use al menos 6 caracteres con letras y números.';
+        userFriendly =
+          'La contraseña es muy débil. Use al menos 6 caracteres con letras y números.';
       } else if (code === 'auth/network-request-failed') {
-        userFriendly = 'Error de conexión con los servidores de autenticación. Verifique su red.';
+        userFriendly =
+          'Error de conexión con los servidores de autenticación. Verifique su red.';
       } else if (err.message) {
         userFriendly = err.message;
       }
@@ -101,7 +159,9 @@ export const AuthScreen: React.FC<Props> = ({ onExportBackup, onEnterDemoMode })
           'Este dominio aún no está autorizado en Firebase para acceso con Google. Puedes usar el Modo Demo o correo local sin restricciones, o autorizar este dominio en Firebase Console.'
         );
       } else if (err.code !== 'auth/popup-closed-by-user') {
-        setErrorMsg('Error al iniciar sesión con Google: ' + (err.message || 'Intente nuevamente.'));
+        setErrorMsg(
+          'Error al iniciar sesión con Google: ' + (err.message || 'Intente nuevamente.')
+        );
       }
     } finally {
       setLoading(false);
@@ -109,89 +169,182 @@ export const AuthScreen: React.FC<Props> = ({ onExportBackup, onEnterDemoMode })
   };
 
   return (
-    <div className="min-h-screen bg-[#0b0b0e] text-gray-200 flex flex-col justify-between p-4 sm:p-6 font-sans selection:bg-[#d4af37] selection:text-black">
+    <div className="min-h-screen bg-[#0b0b0e] text-gray-200 flex flex-col justify-between p-4 sm:p-6 pb-24 font-sans selection:bg-[#d4af37] selection:text-black">
       {/* Top Header / Branding */}
-      <header className="max-w-4xl mx-auto w-full pt-4 flex flex-wrap items-center justify-between gap-4">
+      <header className="max-w-5xl mx-auto w-full pt-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <BrandLogo size="md" alt="Contabilidad Fácil" />
           <div>
-            <h1 className="text-xl font-bold font-serif-cpa text-white tracking-wide">
-              Contabilidad Fácil
-            </h1>
+            <div className="flex items-center gap-2 flex-wrap">
+              <h1 className="text-xl font-bold font-serif-cpa text-white tracking-wide">
+                Contabilidad Fácil
+              </h1>
+              <span className="px-2 py-0.5 rounded-full bg-[#d4af37]/15 border border-[#d4af37]/40 text-[#f5de8f] text-[10px] font-semibold">
+                v2026.12
+              </span>
+            </div>
             <p className="text-[11px] text-gray-400">
-              Sistema Contable y Fiscal SENIAT • Venezuela
+              Control Contable, Caja Bimonetaria y Fiscal • Venezuela
             </p>
           </div>
         </div>
 
-        {/* REQUIREMENT 1: VISIBLE BACKUP DOWNLOAD BUTTON BEFORE MIGRATION */}
-        <button
-          type="button"
-          onClick={onExportBackup}
-          className="px-4 py-2 rounded-xl bg-[#1e1b12] hover:bg-[#2e2817] border-2 border-[#d4af37] text-[#f7de8a] text-xs font-bold flex items-center gap-2 shadow-lg shadow-[#d4af37]/15 transition-all cursor-pointer"
-          title="Descarga una copia completa en archivo JSON de todas las empresas y asientos de prueba guardados en este navegador"
-        >
-          <Download className="w-4 h-4 text-[#d4af37]" />
-          <span>Descargar Respaldo Local (.json)</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShowPlansModal(true)}
+            className="px-3.5 py-2 rounded-xl bg-[#161822] hover:bg-[#1f2332] border border-sky-400/40 text-sky-200 text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer"
+          >
+            <Layers className="w-3.5 h-3.5 text-sky-300" />
+            <span>Planes / Telegram</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onExportBackup}
+            className="px-3.5 py-2 rounded-xl bg-[#1e1b12] hover:bg-[#2e2817] border border-[#d4af37] text-[#f7de8a] text-xs font-bold flex items-center gap-1.5 shadow-lg shadow-[#d4af37]/15 transition-all cursor-pointer"
+            title="Descarga una copia completa en archivo JSON de todas las empresas y asientos de prueba guardados en este navegador"
+          >
+            <Download className="w-3.5 h-3.5 text-[#d4af37]" />
+            <span>Respaldo (.json)</span>
+          </button>
+        </div>
       </header>
 
-      {/* Main Form Center */}
-      <main className="max-w-md mx-auto w-full my-8 space-y-5">
-        {/* Quick-Access Demo Mode Card */}
-        <div className="bg-[#16141e] border border-[#d4af37]/60 rounded-2xl p-4 sm:p-5 shadow-2xl space-y-3">
-          <div className="flex items-start justify-between gap-3">
+      {/* Main Content */}
+      <main className="max-w-5xl mx-auto w-full my-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Left Column: Value Proposition (Marketing + Economics + Accounting) */}
+        <section className="lg:col-span-7 space-y-4">
+          <div className="bg-[#12121a] border border-[#d4af37]/35 rounded-2xl p-5 sm:p-6 shadow-2xl space-y-4">
+            <div className="flex flex-wrap items-center gap-2 text-[11px]">
+              <span className="px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-semibold">
+                Modo Demo Abierto
+              </span>
+              <span className="px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-200 border border-amber-500/30">
+                Transición SENIAT (aviso informativo)
+              </span>
+            </div>
+
+            <h2 className="text-2xl sm:text-3xl font-bold text-white leading-tight font-serif-cpa">
+              Deja atrás los números sueltos:{' '}
+              <span className="text-[#f5de8f]">
+                ten el control real de tu negocio en un toque
+              </span>
+            </h2>
+
+            <p className="text-xs sm:text-sm text-gray-300 leading-relaxed">
+              Reduce errores de cierre y protege el margen operativo reuniendo en un solo
+              entorno tu operación diaria, partida doble, caja bimonetaria (Bs./USD),
+              inventario CPP, conciliación, nómina y exportación a Google Sheets, Office y
+              PDF.
+            </p>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+              <div className="rounded-xl bg-[#181722] border border-[#2c2b3f] p-3">
+                <p className="text-xs font-bold text-[#f5de8f]">Contabilidad</p>
+                <p className="text-[11px] text-gray-400 mt-1">
+                  Facturas, CxC/CxP, diarios, mayores, balances y flujo de efectivo.
+                </p>
+              </div>
+              <div className="rounded-xl bg-[#181722] border border-[#2c2b3f] p-3">
+                <p className="text-xs font-bold text-[#f5de8f]">Tributos y Bancos</p>
+                <p className="text-[11px] text-gray-400 mt-1">
+                  IVA, ISLR, Forma 30, IGTF, retenciones, conciliación e inventario CPP.
+                </p>
+              </div>
+              <div className="rounded-xl bg-[#181722] border border-[#2c2b3f] p-3">
+                <p className="text-xs font-bold text-[#f5de8f]">Laboral y Auditoría</p>
+                <p className="text-[11px] text-gray-400 mt-1">
+                  Nómina, prestaciones, auditoría por lapso, voz y escáner.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-3 pt-2">
+              <button
+                type="button"
+                onClick={onEnterDemoMode}
+                disabled={loading}
+                className="py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#d4af37] via-[#c49f29] to-[#a3801e] hover:brightness-110 text-black font-bold text-xs shadow-lg shadow-[#d4af37]/20 transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50"
+              >
+                <Play className="w-3.5 h-3.5 fill-current" />
+                <span>Probar Plataforma Demo</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setShowPlansModal(true)}
+                className="py-2.5 px-4 rounded-xl bg-[#1a1d29] hover:bg-[#232737] border border-[#3a3f57] text-white font-semibold text-xs transition-all flex items-center gap-2 cursor-pointer"
+              >
+                <TrendingUp className="w-3.5 h-3.5 text-[#d4af37]" />
+                <span>Ver Planes y Precios</span>
+              </button>
+
+              <a
+                href={telegramUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="py-2.5 px-4 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/40 text-sky-200 font-semibold text-xs transition-all flex items-center gap-2"
+              >
+                <Send className="w-3.5 h-3.5" />
+                <span>Canal Telegram</span>
+              </a>
+            </div>
+          </div>
+
+          {/* Quick-Access Demo Mode Card */}
+          <div className="bg-[#16141e] border border-[#d4af37]/50 rounded-2xl p-4 shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="space-y-1">
               <div className="flex items-center gap-2 text-[#f5de8f] font-bold text-xs uppercase tracking-wider">
                 <Sparkles className="w-4 h-4 text-[#d4af37] shrink-0" />
-                <span>Acceso Rápido · Modo Demo</span>
+                <span>Acceso Rápido · Sin Registro</span>
               </div>
               <p className="text-xs text-gray-300 leading-relaxed">
-                Explore el sistema sin registro previo con datos contables, fiscales y administrativos de prueba listos para usar.
+                Opera localmente en tu navegador con la empresa de ejemplo para validar
+                flujos antes de migrar tu RIF.
               </p>
             </div>
+            <button
+              type="button"
+              onClick={onEnterDemoMode}
+              disabled={loading}
+              className="shrink-0 py-2 px-4 rounded-xl bg-[#d4af37]/15 hover:bg-[#d4af37]/25 border border-[#d4af37]/50 text-[#f7de8a] font-bold text-xs transition-all cursor-pointer"
+            >
+              Abrir Demo
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={onEnterDemoMode}
-            disabled={loading}
-            className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#d4af37] via-[#c49f29] to-[#a3801e] hover:brightness-110 text-black font-bold text-xs shadow-lg shadow-[#d4af37]/20 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
-          >
-            <Play className="w-3.5 h-3.5 fill-current" />
-            <span>Entrar en Modo Demo (Sin registro)</span>
-          </button>
-        </div>
 
-        {/* Notice for Backup */}
-        <div className="bg-[#171511] border border-[#d4af37]/30 rounded-2xl p-4 text-xs text-gray-300 space-y-2 shadow-xl">
-          <div className="flex items-center gap-2 text-amber-300 font-bold uppercase tracking-wider text-[11px]">
-            <Database className="w-4 h-4 text-[#d4af37]" />
-            <span>Almacenamiento Seguro en la Nube (Cloud Firestore)</span>
+          {/* Cloud Backup Notice */}
+          <div className="bg-[#171511] border border-[#d4af37]/30 rounded-2xl p-4 text-xs text-gray-300 space-y-1.5 shadow-lg">
+            <div className="flex items-center gap-2 text-amber-300 font-bold uppercase tracking-wider text-[11px]">
+              <Database className="w-4 h-4 text-[#d4af37]" />
+              <span>Respaldo en la Nube (Cloud Firestore)</span>
+            </div>
+            <p className="text-gray-300 leading-relaxed">
+              Inicia sesión para activar el respaldo aislado por usuario. Si tienes datos de
+              prueba en este equipo, descarga tu JSON antes de iniciar.
+            </p>
           </div>
-          <p className="text-gray-300 leading-relaxed">
-            Inicie sesión con su cuenta para activar el respaldo en la nube con aislamiento estricto por usuario.
-            Si tiene datos de prueba en este equipo, puede descargar su respaldo previo en JSON antes de iniciar.
-          </p>
-        </div>
+        </section>
 
-        {/* Auth Card */}
-        <div className="bg-[#12121a] border border-[#2f2e44] rounded-2xl p-6 sm:p-8 shadow-2xl space-y-6 relative overflow-hidden">
-          <div className="absolute top-0 right-0 w-48 h-48 bg-[#d4af37]/5 rounded-full blur-3xl pointer-events-none" />
+        {/* Right Column: Auth Card */}
+        <section className="lg:col-span-5 bg-[#12121a] border border-[#2f2e44] rounded-2xl p-6 shadow-2xl space-y-5 relative overflow-hidden">
+          <div className="absolute top-0 right-0 w-44 h-44 bg-[#d4af37]/5 rounded-full blur-3xl pointer-events-none" />
 
-          <div className="space-y-2 text-center">
+          <div className="space-y-2 text-center relative">
             <BrandLogo size="xl" alt="Contabilidad Fácil" className="mx-auto mb-1" />
             <h2 className="text-xl font-bold text-white font-serif-cpa">
-              {isRegister ? 'Crear Cuenta Profesional' : 'Iniciar Sesión en su Contabilidad'}
+              {isRegister ? 'Crear Cuenta Profesional' : 'Iniciar Sesión'}
             </h2>
             <p className="text-xs text-gray-400">
               {isRegister
-                ? 'Regístrese para administrar sus empresas de forma privada y segura'
-                : 'Acceda a sus Libros Diarios, Mayores y Libros Fiscales SENIAT'}
+                ? 'Administra tus empresas con aislamiento privado'
+                : 'Accede a tus Libros Diarios, Mayores y Fiscales'}
             </p>
           </div>
 
           {errorMsg && (
-            <div className="bg-red-950/50 border border-red-500/60 rounded-xl p-3 text-xs text-red-200 flex items-start gap-2.5 animate-fade-in">
+            <div className="bg-red-950/50 border border-red-500/60 rounded-xl p-3 text-xs text-red-200 flex items-start gap-2.5">
               <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
               <span>{errorMsg}</span>
             </div>
@@ -236,7 +389,9 @@ export const AuthScreen: React.FC<Props> = ({ onExportBackup, onEnterDemoMode })
           {/* Email / Password Form */}
           <form onSubmit={handleEmailAuth} className="space-y-4 text-xs">
             <div>
-              <label className="block text-gray-400 mb-1 font-medium">Correo Electrónico:</label>
+              <label className="block text-gray-400 mb-1 font-medium">
+                Correo Electrónico:
+              </label>
               <div className="relative">
                 <input
                   type="email"
@@ -267,7 +422,9 @@ export const AuthScreen: React.FC<Props> = ({ onExportBackup, onEnterDemoMode })
 
             {isRegister && (
               <div>
-                <label className="block text-gray-400 mb-1 font-medium">Confirmar Contraseña:</label>
+                <label className="block text-gray-400 mb-1 font-medium">
+                  Confirmar Contraseña:
+                </label>
                 <div className="relative">
                   <input
                     type="password"
@@ -303,7 +460,6 @@ export const AuthScreen: React.FC<Props> = ({ onExportBackup, onEnterDemoMode })
             </button>
           </form>
 
-          {/* Toggle between login and register */}
           <div className="text-center pt-2 border-t border-[#232233]">
             <button
               type="button"
@@ -311,25 +467,107 @@ export const AuthScreen: React.FC<Props> = ({ onExportBackup, onEnterDemoMode })
                 setIsRegister(!isRegister);
                 setErrorMsg('');
               }}
-              className="text-xs text-[#f5de8f] hover:text-[#ffd700] hover:underline transition-colors"
+              className="text-xs text-[#f5de8f] hover:text-[#ffd700] hover:underline transition-colors cursor-pointer"
             >
               {isRegister
                 ? '¿Ya tiene cuenta? Iniciar Sesión'
                 : '¿No tiene cuenta aún? Regístrese aquí'}
             </button>
           </div>
-        </div>
 
-        {/* Security Assurance Badge */}
-        <div className="flex items-center justify-center gap-2 text-[11px] text-gray-500">
-          <ShieldCheck className="w-4 h-4 text-emerald-400" />
-          <span>Seguridad con aislamiento estricto por usuario y cifrado en tránsito</span>
-        </div>
+          <div className="flex items-center justify-center gap-2 text-[11px] text-gray-500 pt-1">
+            <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
+            <span>Aislamiento por usuario y cifrado en tránsito</span>
+          </div>
+        </section>
       </main>
+
+      {/* Plans & Telegram Modal */}
+      {showPlansModal && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="max-w-3xl w-full bg-[#12121a] border border-[#d4af37]/40 rounded-2xl p-5 sm:p-6 shadow-2xl space-y-5 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <h3 className="text-lg font-bold text-white font-serif-cpa">
+                  Planes Contabilidad Fácil
+                </h3>
+                <p className="text-xs text-gray-400">
+                  Comienza en el modo demo o coordina activación y alertas por Telegram.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowPlansModal(false)}
+                className="p-1.5 rounded-lg bg-[#1d1c28] text-gray-300 hover:text-white cursor-pointer"
+                aria-label="Cerrar planes"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {PLANS.map((plan) => (
+                <div
+                  key={plan.name}
+                  className={`rounded-xl p-4 border flex flex-col justify-between space-y-4 ${
+                    plan.highlight
+                      ? 'bg-[#191724] border-[#d4af37]'
+                      : 'bg-[#15141f] border-[#2c2b3f]'
+                  }`}
+                >
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-white text-sm">{plan.name}</span>
+                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#d4af37]/15 text-[#f5de8f]">
+                        {plan.badge}
+                      </span>
+                    </div>
+                    <p className="text-xl font-bold text-[#f5de8f]">{plan.price}</p>
+                    <p className="text-xs text-gray-400">{plan.summary}</p>
+                    <ul className="space-y-1.5 pt-1">
+                      {plan.features.map((feat) => (
+                        <li
+                          key={feat}
+                          className="text-[11px] text-gray-300 flex items-start gap-1.5"
+                        >
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
+                          <span>{feat}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  {plan.name === 'Demo Abierto' ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowPlansModal(false);
+                        onEnterDemoMode();
+                      }}
+                      className="w-full py-2 rounded-xl bg-[#d4af37] text-black font-bold text-xs hover:brightness-110 cursor-pointer"
+                    >
+                      {plan.cta}
+                    </button>
+                  ) : (
+                    <a
+                      href={telegramUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="w-full py-2 rounded-xl bg-sky-500/20 border border-sky-400/50 text-sky-200 font-semibold text-xs text-center hover:bg-sky-500/30"
+                    >
+                      {plan.cta}
+                    </a>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Footer */}
       <footer className="text-center text-[11px] text-gray-500 py-2">
-        Contabilidad Fácil • Normativa SENIAT Providencia 00093 y Providencia 0071
+        Contabilidad Fácil • Referencia SENIAT (Providencias 00093 y 0071)
       </footer>
     </div>
   );

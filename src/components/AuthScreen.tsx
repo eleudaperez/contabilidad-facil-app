@@ -26,6 +26,8 @@ import {
   X,
   CheckCircle2,
   TrendingUp,
+  BellRing,
+  Palette,
 } from 'lucide-react';
 import { BrandLogo } from './BrandLogo';
 
@@ -37,42 +39,42 @@ interface Props {
 
 const PLANS = [
   {
-    name: 'Demo Abierto',
-    price: 'Gratis',
-    badge: 'v2026.12',
-    summary: 'Prueba el motor contable en tu navegador con datos de ejemplo.',
+    name: 'Emprendedor',
+    price: '$14.99 / mes',
+    badge: 'Inicio claro',
+    summary: 'Ideal para arrancar ordenado; si necesitas más potencia, puedes subir de plan cuando quieras.',
     features: [
-      'Empresa de ejemplo (Inversiones El Ávila, C.A.)',
-      'Exploración de Libros, Fiscal SENIAT y Nómina',
-      'Respaldo local JSON antes de migrar',
+      'Operación diaria, caja bimonetaria y libros base',
+      'Guías en lenguaje simple para entender los cambios',
+      'Alertas por Telegram + acceso directo a webmail',
     ],
-    cta: 'Entrar en Modo Demo',
+    cta: 'Solicitar por Telegram',
     highlight: false,
   },
   {
-    name: 'Empresa',
-    price: 'Consultar',
-    badge: 'Más elegido',
-    summary: 'Operación diaria, caja bimonetaria e impuestos para un negocio.',
+    name: 'Empresa Pro',
+    price: '$34.99 / mes',
+    badge: 'Extra Correo + Alertas',
+    summary: 'También disponible para emprendedores que quieren correo integrado, control fiscal y marca.',
     features: [
-      'IVA, ISLR, Forma 30, IGTF y retenciones',
-      'Conciliación bancaria e inventario CPP',
-      'Exportación a Sheets, Office, PDF e impresión',
+      'Todo lo de Emprendedor + IVA, ISLR, IGTF y retenciones',
+      'Extra: bandeja/enlace de correo y notificaciones en app',
+      'Extra: personalización visual controlada (acento y lectura)',
     ],
-    cta: 'Solicitar por Telegram',
+    cta: 'Activar Pro por Telegram',
     highlight: true,
   },
   {
     name: 'Firma Contable',
-    price: 'Consultar',
-    badge: 'Multiempresa',
-    summary: 'Control de cartera, auditoría por lapso y soporte prioritario.',
+    price: '$69.99 / mes',
+    badge: 'Escala total',
+    summary: 'Abierto a firmas y emprendedores multimarca o multi-RIF con auditoría y soporte prioritario.',
     features: [
-      'Gestión multiempresa con respaldo en nube',
-      'Nómina, prestaciones y obligaciones laborales',
-      'Canal directo de alertas y acompañamiento',
+      'Multiempresa, nómina, prestaciones y auditoría por lapso',
+      'Extra: alertas avanzadas + correo conectado por cuenta',
+      'Temas de marca y reportes con identidad propia',
     ],
-    cta: 'Hablar con Ventas',
+    cta: 'Coordinar por Telegram',
     highlight: false,
   },
 ];
@@ -213,49 +215,59 @@ export const AuthScreen: React.FC<Props> = ({
 
       {/* Main Content */}
       <main className="max-w-5xl mx-auto w-full my-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left Column: Value Proposition (Marketing + Economics + Accounting) */}
+        {/* Left Column: Benefits & Positioning */}
         <section className="lg:col-span-7 space-y-4">
           <div className="bg-[#12121a] border border-[#d4af37]/35 rounded-2xl p-5 sm:p-6 shadow-2xl space-y-4">
             <div className="flex flex-wrap items-center gap-2 text-[11px]">
               <span className="px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-semibold">
-                Modo Demo Abierto
+                Arranque 1 de enero
               </span>
               <span className="px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-200 border border-amber-500/30">
-                Transición SENIAT (aviso informativo)
+                Planes avanzados abiertos a emprendedores
               </span>
             </div>
 
             <h2 className="text-2xl sm:text-3xl font-bold text-white leading-tight font-serif-cpa">
               Deja atrás los números sueltos:{' '}
               <span className="text-[#f5de8f]">
-                ten el control real de tu negocio en un toque
+                entiende los cambios y controla tu negocio en un toque
               </span>
             </h2>
 
             <p className="text-xs sm:text-sm text-gray-300 leading-relaxed">
-              Reduce errores de cierre y protege el margen operativo reuniendo en un solo
-              entorno tu operación diaria, partida doble, caja bimonetaria (Bs./USD),
-              inventario CPP, conciliación, nómina y exportación a Google Sheets, Office y
-              PDF.
+              Traducimos los cambios tributarios a decisiones claras para que no te
+              agarren desprevenido. <strong className="text-white">Los planes avanzados
+              y de mayor alcance también pueden ser adquiridos por emprendedores</strong>{' '}
+              que quieran crecer rápido, trabajar con su contador o sumar extras de
+              productividad.
             </p>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
               <div className="rounded-xl bg-[#181722] border border-[#2c2b3f] p-3">
-                <p className="text-xs font-bold text-[#f5de8f]">Contabilidad</p>
+                <p className="text-xs font-bold text-[#f5de8f]">Claridad para emprender</p>
                 <p className="text-[11px] text-gray-400 mt-1">
-                  Facturas, CxC/CxP, diarios, mayores, balances y flujo de efectivo.
+                  Caja bimonetaria (Bs./USD), inventario CPP, libros y explicaciones simples.
                 </p>
               </div>
-              <div className="rounded-xl bg-[#181722] border border-[#2c2b3f] p-3">
-                <p className="text-xs font-bold text-[#f5de8f]">Tributos y Bancos</p>
+              <div className="rounded-xl bg-[#181722] border border-sky-400/30 p-3">
+                <p className="text-xs font-bold text-sky-200 flex items-center gap-1">
+                  <BellRing className="w-3.5 h-3.5 shrink-0" />
+                  <span>Extra: Correo y Alertas</span>
+                </p>
                 <p className="text-[11px] text-gray-400 mt-1">
-                  IVA, ISLR, Forma 30, IGTF, retenciones, conciliación e inventario CPP.
+                  Incluido en <strong className="text-gray-200">Empresa Pro</strong> y{' '}
+                  <strong className="text-gray-200">Firma Contable</strong> para gestionar
+                  avisos y correo desde la app.
                 </p>
               </div>
-              <div className="rounded-xl bg-[#181722] border border-[#2c2b3f] p-3">
-                <p className="text-xs font-bold text-[#f5de8f]">Laboral y Auditoría</p>
+              <div className="rounded-xl bg-[#181722] border border-[#d4af37]/30 p-3">
+                <p className="text-xs font-bold text-[#f5de8f] flex items-center gap-1">
+                  <Palette className="w-3.5 h-3.5 shrink-0" />
+                  <span>Extra: Apariencia Pro</span>
+                </p>
                 <p className="text-[11px] text-gray-400 mt-1">
-                  Nómina, prestaciones, auditoría por lapso, voz y escáner.
+                  Colores de acento y lectura cuidada con contraste protegido en planes
+                  avanzados.
                 </p>
               </div>
             </div>
@@ -277,7 +289,7 @@ export const AuthScreen: React.FC<Props> = ({
                 className="py-2.5 px-4 rounded-xl bg-[#1a1d29] hover:bg-[#232737] border border-[#3a3f57] text-white font-semibold text-xs transition-all flex items-center gap-2 cursor-pointer"
               >
                 <TrendingUp className="w-3.5 h-3.5 text-[#d4af37]" />
-                <span>Ver Planes y Precios</span>
+                <span>Ver Planes y Extras</span>
               </button>
 
               <a
@@ -300,8 +312,8 @@ export const AuthScreen: React.FC<Props> = ({
                 <span>Acceso Rápido · Sin Registro</span>
               </div>
               <p className="text-xs text-gray-300 leading-relaxed">
-                Opera localmente en tu navegador con la empresa de ejemplo para validar
-                flujos antes de migrar tu RIF.
+                Opera localmente con la empresa de ejemplo para validar flujos antes de
+                activar tu plan por Telegram.
               </p>
             </div>
             <button
@@ -321,8 +333,8 @@ export const AuthScreen: React.FC<Props> = ({
               <span>Respaldo en la Nube (Cloud Firestore)</span>
             </div>
             <p className="text-gray-300 leading-relaxed">
-              Inicia sesión para activar el respaldo aislado por usuario. Si tienes datos de
-              prueba en este equipo, descarga tu JSON antes de iniciar.
+              Inicia sesión para activar el respaldo aislado por usuario. Los datos de pago
+              y activación se coordinan directamente por Telegram para evitar confusiones.
             </p>
           </div>
         </section>
@@ -485,14 +497,15 @@ export const AuthScreen: React.FC<Props> = ({
       {/* Plans & Telegram Modal */}
       {showPlansModal && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="max-w-3xl w-full bg-[#12121a] border border-[#d4af37]/40 rounded-2xl p-5 sm:p-6 shadow-2xl space-y-5 max-h-[90vh] overflow-y-auto">
+          <div className="max-w-4xl w-full bg-[#12121a] border border-[#d4af37]/40 rounded-2xl p-5 sm:p-6 shadow-2xl space-y-5 max-h-[90vh] overflow-y-auto">
             <div className="flex items-start justify-between gap-4">
               <div>
                 <h3 className="text-lg font-bold text-white font-serif-cpa">
                   Planes Contabilidad Fácil
                 </h3>
                 <p className="text-xs text-gray-400">
-                  Comienza en el modo demo o coordina activación y alertas por Telegram.
+                  Todos los planes están abiertos a emprendedores. Los datos de cobro y
+                  activación se coordinan directo por Telegram.
                 </p>
               </div>
               <button
@@ -537,27 +550,18 @@ export const AuthScreen: React.FC<Props> = ({
                     </ul>
                   </div>
 
-                  {plan.name === 'Demo Abierto' ? (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowPlansModal(false);
-                        onEnterDemoMode();
-                      }}
-                      className="w-full py-2 rounded-xl bg-[#d4af37] text-black font-bold text-xs hover:brightness-110 cursor-pointer"
-                    >
-                      {plan.cta}
-                    </button>
-                  ) : (
-                    <a
-                      href={telegramUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="w-full py-2 rounded-xl bg-sky-500/20 border border-sky-400/50 text-sky-200 font-semibold text-xs text-center hover:bg-sky-500/30"
-                    >
-                      {plan.cta}
-                    </a>
-                  )}
+                  <a
+                    href={telegramUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className={`w-full py-2 rounded-xl font-bold text-xs text-center ${
+                      plan.highlight
+                        ? 'bg-[#d4af37] text-black hover:brightness-110'
+                        : 'bg-sky-500/20 border border-sky-400/50 text-sky-200 hover:bg-sky-500/30'
+                    }`}
+                  >
+                    {plan.cta}
+                  </a>
                 </div>
               ))}
             </div>

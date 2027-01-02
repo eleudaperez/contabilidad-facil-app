@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   Building2,
@@ -11,15 +11,12 @@ import {
   CheckCircle2,
   Copy,
   CreditCard,
-  DollarSign,
   Edit3,
   KeyRound,
-  Landmark,
   Lock,
   MessageCircle,
   Send,
   ShieldCheck,
-  Smartphone,
   Sparkles,
   X,
 } from 'lucide-react';
@@ -63,6 +60,8 @@ interface Props {
   activeCompanyName?: string;
   userName?: string;
   userEmail?: string;
+  /** Solo true en Modo Demo: permite alternar planes sin código de licencia. En producción debe ser false. */
+  allowPlanPreview?: boolean;
   onClose: () => void;
   onSelectPlan: (planId: SubscriptionPlanId) => Promise<void> | void;
   onToast?: (msg: string) => void;
@@ -79,6 +78,9 @@ const METHOD_LABELS: Record<SubscriptionPaymentMethodType, string> = {
 const formatBs = (val: number): string =>
   val.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
+const toRoundedMoney = (val: number): number =>
+  Math.round((Number.isFinite(val) ? val : 0) * 100) / 100;
+
 export const PlanUpgradeModal: React.FC<Props> = ({
   isOpen,
   currentPlanId,
@@ -88,6 +90,7 @@ export const PlanUpgradeModal: React.FC<Props> = ({
   activeCompanyName = '',
   userName = '',
   userEmail = '',
+  allowPlanPreview = false,
   onClose,
   onSelectPlan,
   onToast,
@@ -97,7 +100,6 @@ export const PlanUpgradeModal: React.FC<Props> = ({
   const [selectedPlanForCheckout, setSelectedPlanForCheckout] =
     useState<SubscriptionPlanId>('empresa_pro');
 
-  // Configurable payment channels
   const [paymentConfig, setPaymentConfig] = useState<SubscriptionPaymentConfig>(() =>
     getSubscriptionPaymentConfig()
   );
@@ -107,7 +109,6 @@ export const PlanUpgradeModal: React.FC<Props> = ({
   const [isEditingConfig, setIsEditingConfig] = useState(false);
   const [copiedCard, setCopiedCard] = useState<string | null>(null);
 
-  // Payment report form
   const [reportMethod, setReportMethod] =
     useState<SubscriptionPaymentMethodType>('pago_movil');
   const [referenceNumber, setReferenceNumber] = useState('');
@@ -123,7 +124,6 @@ export const PlanUpgradeModal: React.FC<Props> = ({
     getPaymentReports()
   );
 
-  // License activation
   const [licenseInput, setLicenseInput] = useState('');
   const [licenseError, setLicenseError] = useState('');
   const [licenseSuccess, setLicenseSuccess] = useState('');
@@ -131,8 +131,14 @@ export const PlanUpgradeModal: React.FC<Props> = ({
     getActiveLicense()
   );
 
+  const initializedForOpenRef = useRef(false);
+
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) {
+      initializedForOpenRef.current = false;
+      return;
+    }
+
     setActiveTab(initialTab);
     const recommendedPlan = blockedFeature
       ? getPlanGateMessage(currentPlanId, blockedFeature).requiredPlan.id
@@ -140,6 +146,7 @@ export const PlanUpgradeModal: React.FC<Props> = ({
       ? 'empresa_pro'
       : currentPlanId;
     setSelectedPlanForCheckout(recommendedPlan);
+
     const cfg = getSubscriptionPaymentConfig();
     setPaymentConfig(cfg);
     setDraftConfig(cfg);
@@ -151,35 +158,35 @@ export const PlanUpgradeModal: React.FC<Props> = ({
     setLicenseError('');
     setLicenseSuccess('');
 
-    if (!customerName && (activeCompanyName || userName)) {
-      setCustomerName(
+    if (!initializedForOpenRef.current) {
+      initializedForOpenRef.current = true;
+      const defaultCustomer =
         activeCompanyName && userName
           ? `${userName} (${activeCompanyName})`
-          : activeCompanyName || userName
-      );
-    }
-    if (!contactInfo && userEmail) {
-      setContactInfo(userEmail);
+          : activeCompanyName || userName || '';
+      setCustomerName((prev) => prev || defaultCustomer);
+      setContactInfo((prev) => prev || userEmail || '');
     }
   }, [isOpen, initialTab, blockedFeature, currentPlanId, activeCompanyName, userName, userEmail]);
 
-  const checkoutPlan = PLANS_CATALOG[selectedPlanForCheckout];
+  const checkoutPlan = PLANS_CATALOG[selectedPlanForCheckout] ?? PLANS_CATALOG.empresa_pro;
   const checkoutAmountVES = useMemo(
-    () => Number((checkoutPlan.priceUSD * safeRate).toFixed(2)),
+    () => toRoundedMoney(checkoutPlan.priceUSD * safeRate),
     [checkoutPlan.priceUSD, safeRate]
   );
 
   if (!isOpen) return null;
 
   const gateInfo = blockedFeature ? getPlanGateMessage(currentPlanId, blockedFeature) : null;
-  const activePlan = PLANS_CATALOG[currentPlanId];
+  const activePlan = PLANS_CATALOG[currentPlanId] ?? PLANS_CATALOG.emprendedor;
 
   const handleChoosePlanDirect = async (planId: SubscriptionPlanId) => {
+    if (!allowPlanPreview) return;
     try {
       await onSelectPlan(planId);
       onClose();
     } catch {
-      onToast?.('No se pudo actualizar el plan en este momento. Intente nuevamente.');
+      onToast?.('No se pudo actualizar la vista previa del plan. Intente nuevamente.');
     }
   };
 
@@ -195,7 +202,7 @@ export const PlanUpgradeModal: React.FC<Props> = ({
       onToast?.(`${label} copiado al portapapeles.`);
       setTimeout(() => setCopiedCard(null), 2200);
     } else {
-      onToast?.(`No se pudo copiar automáticamente. Copie los datos manualmente.`);
+      onToast?.('No se pudo copiar automáticamente. Copie los datos manualmente.');
     }
   };
 
@@ -203,7 +210,7 @@ export const PlanUpgradeModal: React.FC<Props> = ({
     saveSubscriptionPaymentConfig(draftConfig);
     setPaymentConfig(draftConfig);
     setIsEditingConfig(false);
-    onToast?.('Datos de cobro actualizados correctamente.');
+    onToast?.('Configuración de soporte y cobro actualizada.');
   };
 
   const handleResetPaymentConfig = () => {
@@ -211,14 +218,14 @@ export const PlanUpgradeModal: React.FC<Props> = ({
     setPaymentConfig(restored);
     setDraftConfig(restored);
     setIsEditingConfig(false);
-    onToast?.('Datos de cobro restaurados a valores predeterminados.');
+    onToast?.('Configuración restaurada a valores predeterminados.');
   };
 
   const buildReportObject = (): PaymentReportRecord => ({
     id: `pay_${Date.now()}`,
     planId: checkoutPlan.id,
     planName: checkoutPlan.name,
-    amountUSD: checkoutPlan.priceUSD,
+    amountUSD: toRoundedMoney(checkoutPlan.priceUSD),
     amountVES: checkoutAmountVES,
     bcvRateUsed: safeRate,
     method: reportMethod,
@@ -244,7 +251,7 @@ export const PlanUpgradeModal: React.FC<Props> = ({
       return false;
     }
     if (!contactInfo.trim()) {
-      setReportError('Ingrese un número de WhatsApp o correo de contacto.');
+      setReportError('Ingrese un usuario de Telegram, WhatsApp o correo.');
       return false;
     }
 
@@ -252,7 +259,7 @@ export const PlanUpgradeModal: React.FC<Props> = ({
     const updated = savePaymentReport(record);
     setPaymentReports(updated);
     setReportSuccessMsg(
-      `Solicitud registrada (${record.planName} · Ref: ${record.referenceNumber}). Nuestro equipo verificará su pago y le enviará su código de licencia.`
+      `Solicitud registrada (${record.planName} · Ref: ${record.referenceNumber}). Envíe el comprobante por Telegram para activar su licencia.`
     );
     onToast?.(`Pago reportado para Plan ${record.planName}.`);
     setReferenceNumber('');
@@ -260,35 +267,36 @@ export const PlanUpgradeModal: React.FC<Props> = ({
     return true;
   };
 
-  const sanitizedSupportPhone = (
-    paymentConfig.whatsappSupportNumber || SALES_TELEGRAM_DIGITS
-  ).replace(/[^\d]/g, '') || SALES_TELEGRAM_DIGITS;
+  const sanitizedSupportPhone =
+    (paymentConfig.whatsappSupportNumber || SALES_TELEGRAM_DIGITS).replace(/[^\d]/g, '') ||
+    SALES_TELEGRAM_DIGITS;
 
   const formattedSupportPhone = sanitizedSupportPhone.startsWith('+')
     ? sanitizedSupportPhone
     : `+${sanitizedSupportPhone}`;
 
-  const supportReportMessage = [
-    '*REPORTE DE PAGO - CONTABILIDAD FÁCIL*',
+  const supportRequestMessage = [
+    '*SOLICITUD DE PLAN Y DATOS DE PAGO - CONTABILIDAD FÁCIL*',
     `• Plan seleccionado: ${checkoutPlan.name} ($${checkoutPlan.priceUSD.toFixed(2)}/mes)`,
     `• Equivalente Bs. (Tasa BCV ${formatBs(safeRate)}): Bs. ${formatBs(checkoutAmountVES)}`,
-    `• Método de pago: ${METHOD_LABELS[reportMethod]}`,
-    `• N° Referencia: ${referenceNumber.trim() || '(Adjunto en imagen)'}`,
-    `• Fecha de pago: ${paymentDate}`,
+    `• Método preferido: ${METHOD_LABELS[reportMethod]}`,
+    referenceNumber.trim() ? `• N° Referencia: ${referenceNumber.trim()}` : '',
+    `• Fecha: ${paymentDate}`,
     `• Nombre / Empresa: ${customerName.trim() || activeCompanyName || 'N/A'}`,
     `• Contacto: ${contactInfo.trim() || userEmail || 'N/A'}`,
     reportNotes.trim() ? `• Notas: ${reportNotes.trim()}` : '',
     '',
-    'Adjunto comprobante para activación de licencia.',
+    'Solicito los datos vigentes verificados para realizar el pago y activar mi licencia.',
   ]
     .filter(Boolean)
     .join('\n');
 
-  const telegramDirectUrl = `https://t.me/+${sanitizedSupportPhone}?text=${encodeURIComponent(
-    supportReportMessage
+  const telegramSeparator = SALES_TELEGRAM_URL.includes('?') ? '&' : '?';
+  const telegramDirectUrl = `${SALES_TELEGRAM_URL}${telegramSeparator}text=${encodeURIComponent(
+    supportRequestMessage
   )}`;
   const whatsappUrl = `https://wa.me/${sanitizedSupportPhone}?text=${encodeURIComponent(
-    supportReportMessage
+    supportRequestMessage
   )}`;
 
   const handleRegisterBeforeContact = (channelName: 'Telegram' | 'WhatsApp') => {
@@ -341,13 +349,12 @@ export const PlanUpgradeModal: React.FC<Props> = ({
       className="fixed inset-0 z-[75] flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-sm animate-fade-in"
       role="dialog"
       aria-modal="true"
-      aria-label="Suscripción, Datos de Pago y Activación de Licencia"
+      aria-label="Suscripción, Coordinación por Telegram y Activación de Licencia"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
       <div className="bg-[#12121a] border border-[#d4af37]/50 rounded-2xl w-full max-w-5xl shadow-2xl overflow-hidden text-white flex flex-col max-h-[92dvh]">
-        {/* Header */}
         <div className="px-5 py-4 bg-[#181724] border-b border-[#28273a] flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
             <div className="p-2 rounded-xl bg-[#d4af37]/15 text-[#d4af37] border border-[#d4af37]/30 shrink-0">
@@ -355,11 +362,14 @@ export const PlanUpgradeModal: React.FC<Props> = ({
             </div>
             <div className="min-w-0">
               <h3 className="font-serif-cpa text-base sm:text-lg font-bold text-[#f5de8f] truncate">
-                Suscripción, Datos de Pago y Activación de Licencia
+                Suscripción, Coordinación por Telegram y Licencia
               </h3>
               <p className="text-xs text-gray-400 truncate">
                 Plan activo: <strong className="text-white">{activePlan.name}</strong> · Tasa BCV
-                vigente: <strong className="text-amber-300 font-mono-numbers">Bs. {formatBs(safeRate)}</strong>
+                vigente:{' '}
+                <strong className="text-amber-300 font-mono-numbers">
+                  Bs. {formatBs(safeRate)}
+                </strong>
                 {activeLicense ? (
                   <span className="ml-2 text-emerald-300 font-mono-numbers">
                     · Licencia: {activeLicense.code}
@@ -378,68 +388,37 @@ export const PlanUpgradeModal: React.FC<Props> = ({
           </button>
         </div>
 
-        {/* Navigation Tabs */}
         <div className="px-5 pt-3 bg-[#151420] border-b border-[#262538] flex flex-wrap gap-1.5 shrink-0">
-          <button
-            type="button"
-            onClick={() => setActiveTab('planes')}
-            className={`px-3.5 py-2 rounded-t-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer border-b-2 ${
-              activeTab === 'planes'
-                ? 'bg-[#1c1b29] text-[#f5de8f] border-[#d4af37]'
-                : 'text-gray-400 hover:text-white border-transparent'
-            }`}
-          >
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>Planes y Tarifas</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('pago')}
-            className={`px-3.5 py-2 rounded-t-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer border-b-2 ${
-              activeTab === 'pago'
-                ? 'bg-[#1c1b29] text-[#f5de8f] border-[#d4af37]'
-                : 'text-gray-400 hover:text-white border-transparent'
-            }`}
-          >
-            <CreditCard className="w-3.5 h-3.5" />
-            <span>Datos de Pago</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('reportar')}
-            className={`px-3.5 py-2 rounded-t-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer border-b-2 ${
-              activeTab === 'reportar'
-                ? 'bg-[#1c1b29] text-[#f5de8f] border-[#d4af37]'
-                : 'text-gray-400 hover:text-white border-transparent'
-            }`}
-          >
-            <Send className="w-3.5 h-3.5" />
-            <span>Reportar Pago</span>
-            {paymentReports.length > 0 && (
-              <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-[#2a2414] text-[#f5de8f] border border-[#d4af37]/40 font-mono-numbers">
-                {paymentReports.length}
-              </span>
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('licencia')}
-            className={`px-3.5 py-2 rounded-t-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer border-b-2 ${
-              activeTab === 'licencia'
-                ? 'bg-[#1c1b29] text-[#f5de8f] border-[#d4af37]'
-                : 'text-gray-400 hover:text-white border-transparent'
-            }`}
-          >
-            <KeyRound className="w-3.5 h-3.5" />
-            <span>Activar Licencia</span>
-          </button>
+          {(
+            [
+              ['planes', 'Planes y Tarifas', Sparkles],
+              ['pago', 'Datos de Pago', CreditCard],
+              ['reportar', 'Reportar Pago', Send],
+              ['licencia', 'Activar Licencia', KeyRound],
+            ] as const
+          ).map(([tabKey, label, Icon]) => (
+            <button
+              key={tabKey}
+              type="button"
+              onClick={() => setActiveTab(tabKey)}
+              className={`px-3.5 py-2 rounded-t-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer border-b-2 ${
+                activeTab === tabKey
+                  ? 'bg-[#1c1b29] text-[#f5de8f] border-[#d4af37]'
+                  : 'text-gray-400 hover:text-white border-transparent'
+              }`}
+            >
+              <Icon className="w-3.5 h-3.5" />
+              <span>{label}</span>
+              {tabKey === 'reportar' && paymentReports.length > 0 && (
+                <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-[#2a2414] text-[#f5de8f] border border-[#d4af37]/40 font-mono-numbers">
+                  {paymentReports.length}
+                </span>
+              )}
+            </button>
+          ))}
         </div>
 
         <div className="p-5 overflow-y-auto space-y-5 flex-1">
-          {/* Blocked Feature Banner */}
           {gateInfo && (
             <div className="p-4 rounded-xl bg-amber-950/35 border border-amber-500/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-start gap-3 min-w-0">
@@ -465,7 +444,7 @@ export const PlanUpgradeModal: React.FC<Props> = ({
                   onClick={() => handleGoToPayment(gateInfo.requiredPlan.id)}
                   className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#d4af37] to-[#b38f24] hover:brightness-110 text-black text-xs font-bold flex items-center gap-1.5 shadow-lg whitespace-nowrap cursor-pointer"
                 >
-                  <span>Suscribirse ({gateInfo.requiredPlan.name})</span>
+                  <span>Solicitar {gateInfo.requiredPlan.name}</span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </button>
                 <button
@@ -479,18 +458,17 @@ export const PlanUpgradeModal: React.FC<Props> = ({
             </div>
           )}
 
-          {/* TAB 1: PLANES Y TARIFAS */}
           {activeTab === 'planes' && (
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2 bg-[#161622] border border-[#28273b] rounded-xl px-4 py-2.5 text-xs">
                 <span className="text-gray-300">
-                  Precios calculados automáticamente a la tasa BCV activa:{' '}
+                  Todos los planes están abiertos a emprendedores · Tasa BCV:{' '}
                   <strong className="text-[#f5de8f] font-mono-numbers">
                     1 USD = Bs. {formatBs(safeRate)}
                   </strong>
                   <span className="text-gray-500 mx-2">·</span>
                   <span className="text-sky-300">
-                    Soporte y contratación directa por Telegram:{' '}
+                    Contratación directa por Telegram:{' '}
                     <a
                       href={SALES_TELEGRAM_URL}
                       target="_blank"
@@ -507,7 +485,7 @@ export const PlanUpgradeModal: React.FC<Props> = ({
                   className="text-[#f5de8f] hover:underline font-semibold flex items-center gap-1 cursor-pointer"
                 >
                   <KeyRound className="w-3.5 h-3.5" />
-                  <span>¿Ya tienes código de licencia? Actívalo aquí</span>
+                  <span>¿Ya tienes código? Actívalo aquí</span>
                 </button>
               </div>
 
@@ -517,7 +495,7 @@ export const PlanUpgradeModal: React.FC<Props> = ({
                   const isRecommendedUpgrade =
                     gateInfo && gateInfo.requiredPlan.id === plan.id && !isCurrent;
                   const isDowngrade = PLAN_ORDER[plan.id] < PLAN_ORDER[currentPlanId];
-                  const equivalentVES = plan.priceUSD * safeRate;
+                  const equivalentVES = toRoundedMoney(plan.priceUSD * safeRate);
 
                   return (
                     <div
@@ -573,11 +551,11 @@ export const PlanUpgradeModal: React.FC<Props> = ({
                           onClick={() => handleGoToPayment(plan.id)}
                           className="w-full py-2 px-3 rounded-xl bg-gradient-to-r from-[#d4af37] to-[#b38f24] hover:brightness-110 text-black text-xs font-bold shadow transition-all cursor-pointer whitespace-nowrap"
                         >
-                          {isCurrent ? 'Renovar / Ver Datos de Pago' : `Contratar ${plan.name}`}
+                          {isCurrent ? 'Coordinar Renovación' : `Solicitar ${plan.name}`}
                         </button>
 
                         <a
-                          href={`https://t.me/+${sanitizedSupportPhone}?text=${encodeURIComponent(
+                          href={`${SALES_TELEGRAM_URL}${telegramSeparator}text=${encodeURIComponent(
                             `Hola, quiero información o contratar el plan ${plan.name} (${plan.priceLabel}) de Contabilidad Fácil.`
                           )}`}
                           target="_blank"
@@ -585,20 +563,28 @@ export const PlanUpgradeModal: React.FC<Props> = ({
                           className="w-full py-1.5 px-3 rounded-xl bg-sky-950/60 hover:bg-sky-900/70 border border-sky-500/40 text-sky-200 text-[11px] font-semibold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
                         >
                           <Send className="w-3 h-3" />
-                          <span>Consultar por Telegram ({formattedSupportPhone})</span>
+                          <span>Telegram ({SALES_TELEGRAM_PHONE})</span>
                         </a>
 
                         {isCurrent ? (
                           <div className="w-full py-1.5 px-3 rounded-xl bg-[#2a2312] border border-[#d4af37]/60 text-[#f5de8f] text-[11px] font-bold text-center">
                             Plan Activo en Sesión
                           </div>
-                        ) : (
+                        ) : allowPlanPreview ? (
                           <button
                             type="button"
-                            onClick={() => handleChoosePlanDirect(plan.id)}
+                            onClick={() => void handleChoosePlanDirect(plan.id)}
                             className="w-full py-1.5 px-3 rounded-xl bg-[#201f30] hover:bg-[#2a2940] text-gray-300 border border-[#34324c] text-[11px] font-semibold transition-all cursor-pointer whitespace-nowrap"
                           >
                             {isDowngrade ? `Probar vista ${plan.name}` : `Activar Prueba ${plan.name}`}
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setActiveTab('licencia')}
+                            className="w-full py-1.5 px-3 rounded-xl bg-[#1a1927] hover:bg-[#232236] text-amber-200 border border-[#34324c] text-[11px] font-semibold transition-all cursor-pointer whitespace-nowrap"
+                          >
+                            Requiere Licencia ({plan.name})
                           </button>
                         )}
                       </div>
@@ -606,28 +592,15 @@ export const PlanUpgradeModal: React.FC<Props> = ({
                   );
                 })}
               </div>
-              <p className="text-[11px] text-gray-400 text-center">
-                En <strong className="text-[#f5de8f]">Modo Demo</strong> todos los módulos permanecen abiertos para que explores libremente. Para activar una licencia en tu negocio real, contáctanos por Telegram al{' '}
-                <a
-                  href={SALES_TELEGRAM_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-sky-300 font-mono-numbers font-bold underline hover:text-sky-200"
-                >
-                  {SALES_TELEGRAM_PHONE}
-                </a>.
-              </p>
             </div>
           )}
 
-          {/* TAB 2: DATOS DE PAGO CONFIGURABLES */}
           {activeTab === 'pago' && (
             <div className="space-y-4">
-              {/* Plan selector summary bar */}
               <div className="p-4 rounded-xl bg-[#181725] border border-[#d4af37]/40 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                 <div className="space-y-1">
                   <div className="text-xs font-bold text-[#f5de8f] uppercase tracking-wider">
-                    Plan Seleccionado para Pago
+                    Plan Seleccionado
                   </div>
                   <div className="flex flex-wrap gap-2 pt-1">
                     {PLANS_LIST.map((p) => {
@@ -652,7 +625,7 @@ export const PlanUpgradeModal: React.FC<Props> = ({
 
                 <div className="flex flex-wrap items-center gap-3">
                   <div className="px-3.5 py-2 rounded-xl bg-[#111119] border border-[#2a293c] text-right">
-                    <div className="text-[10px] text-gray-400 uppercase">Total a Transferir</div>
+                    <div className="text-[10px] text-gray-400 uppercase">Referencia</div>
                     <div className="text-sm font-bold font-mono-numbers text-white">
                       ${checkoutPlan.priceUSD.toFixed(2)} USD{' '}
                       <span className="text-amber-300">/ Bs. {formatBs(checkoutAmountVES)}</span>
@@ -670,7 +643,7 @@ export const PlanUpgradeModal: React.FC<Props> = ({
                     className="px-3 py-2 rounded-xl bg-[#212032] hover:bg-[#2d2b44] border border-[#3a3854] text-xs font-semibold text-amber-200 flex items-center gap-1.5 cursor-pointer"
                   >
                     <Edit3 className="w-3.5 h-3.5" />
-                    <span>{isEditingConfig ? 'Cancelar Edición' : 'Editar datos de cobro'}</span>
+                    <span>{isEditingConfig ? 'Cancelar Edición' : 'Ajustes de Soporte'}</span>
                   </button>
                 </div>
               </div>
@@ -689,345 +662,75 @@ export const PlanUpgradeModal: React.FC<Props> = ({
                   showSaveActions={true}
                 />
               ) : (
-                <div className="space-y-4">
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    {/* Card 1: Pago Móvil */}
-                    <div className="rounded-xl bg-[#161622] border border-sky-500/40 p-4 flex flex-col justify-between space-y-3">
-                      <div className="space-y-2.5">
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-2 text-sky-300 font-bold text-sm">
-                            <Smartphone className="w-4 h-4" />
-                            <span>Pago Móvil (Bs.)</span>
-                          </div>
-                          <span className="text-[10px] font-mono-numbers bg-sky-950/80 text-sky-200 border border-sky-500/40 px-2 py-0.5 rounded">
-                            Bs. {formatBs(checkoutAmountVES)}
-                          </span>
-                        </div>
-
-                        <div className="space-y-2 text-xs border-t border-[#262538] pt-2.5">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-gray-400">Banco:</span>
-                            <span className="text-white font-semibold text-right">
-                              {paymentConfig.pagoMovil.bankName}
-                            </span>
-                          </div>
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-gray-400">Cédula / RIF:</span>
-                            <div className="flex items-center gap-1.5">
-                              <span className="text-white font-mono-numbers font-semibold">
-                                {paymentConfig.pagoMovil.documentId}
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  handleCopyText('pm_rif', paymentConfig.pagoMovil.documentId, 'Cédula / RIF Pago Móvil')
-                                }
-                                title="Copiar Cédula/RIF"
-                                className="p-1 rounded bg-[#212034] hover:bg-[#2c2b44] text-sky-300 cursor-pointer"
-                              >
-                                {copiedCard === 'pm_rif' ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
-                              </button>
-                            </div>
-                          </div>
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-gray-400">Teléfono:</span>
-                            <div className="flex items-center gap-1.5">
-                              <span className="text-amber-300 font-mono-numbers font-bold">
-                                {paymentConfig.pagoMovil.phone}
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  handleCopyText('pm_phone', paymentConfig.pagoMovil.phone, 'Teléfono Pago Móvil')
-                                }
-                                title="Copiar Teléfono"
-                                className="p-1 rounded bg-[#212034] hover:bg-[#2c2b44] text-amber-300 cursor-pointer"
-                              >
-                                {copiedCard === 'pm_phone' ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
-                              </button>
-                            </div>
-                          </div>
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-gray-400">Titular:</span>
-                            <span className="text-gray-200 text-right">
-                              {paymentConfig.pagoMovil.holderName}
-                            </span>
-                          </div>
-                        </div>
+                <div className="rounded-2xl bg-[#161622] border border-sky-500/40 p-5 space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                    <div className="space-y-1.5">
+                      <div className="inline-flex items-center gap-2 text-sky-300 font-bold text-sm">
+                        <Send className="w-4 h-4" />
+                        <span>Datos de Pago Entregados y Verificados por Telegram</span>
                       </div>
-
-                      <button
-                        type="button"
-                        onClick={() =>
-                          handleCopyText(
-                            'pago_movil',
-                            `Pago Móvil - ${paymentConfig.pagoMovil.bankName}\nC.I./RIF: ${paymentConfig.pagoMovil.documentId}\nTeléfono: ${paymentConfig.pagoMovil.phone}\nTitular: ${paymentConfig.pagoMovil.holderName}\nMonto: Bs. ${formatBs(checkoutAmountVES)}`,
-                            'Datos Pago Móvil'
-                          )
-                        }
-                        className="w-full py-2 px-3 rounded-xl bg-sky-950/60 hover:bg-sky-900/70 border border-sky-500/50 text-sky-200 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                      >
-                        {copiedCard === 'pago_movil' ? (
-                          <>
-                            <Check className="w-3.5 h-3.5 text-emerald-400" />
-                            <span className="text-emerald-300">Datos Copiados</span>
-                          </>
-                        ) : (
-                          <>
-                            <Copy className="w-3.5 h-3.5" />
-                            <span>Copiar Pago Móvil</span>
-                          </>
-                        )}
-                      </button>
+                      <p className="text-xs text-gray-300 leading-relaxed max-w-2xl">
+                        Para evitar confusiones de razón social, RIF o cuentas desactualizadas,
+                        no mostramos cuentas bancarias fijas en el código. Solicita los datos
+                        vigentes por Telegram, envía tu comprobante y recibe tu código de
+                        licencia.
+                      </p>
                     </div>
-
-                    {/* Card 2: Transferencia Bancaria Nacional */}
-                    <div className="rounded-xl bg-[#161622] border border-[#d4af37]/50 p-4 flex flex-col justify-between space-y-3">
-                      <div className="space-y-2.5">
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-2 text-[#f5de8f] font-bold text-sm">
-                            <Landmark className="w-4 h-4 text-[#d4af37]" />
-                            <span>Transferencia Bancaria (Bs.)</span>
-                          </div>
-                          <span className="text-[10px] font-mono-numbers bg-[#2a2210] text-[#f5de8f] border border-[#d4af37]/40 px-2 py-0.5 rounded">
-                            Bs. {formatBs(checkoutAmountVES)}
-                          </span>
-                        </div>
-
-                        <div className="space-y-2 text-xs border-t border-[#262538] pt-2.5">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-gray-400">Banco:</span>
-                            <span className="text-white font-semibold text-right">
-                              {paymentConfig.bankTransfer.bankName}
-                            </span>
-                          </div>
-                          <div>
-                            <div className="flex items-center justify-between">
-                              <span className="text-gray-400">Número de Cuenta:</span>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  handleCopyText('tb_acc', paymentConfig.bankTransfer.accountNumber, 'Número de Cuenta')
-                                }
-                                title="Copiar N° de Cuenta"
-                                className="p-1 rounded bg-[#212034] hover:bg-[#2c2b44] text-amber-300 cursor-pointer"
-                              >
-                                {copiedCard === 'tb_acc' ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
-                              </button>
-                            </div>
-                            <span className="text-amber-300 font-mono-numbers font-bold text-[11px] break-all block">
-                              {paymentConfig.bankTransfer.accountNumber}
-                            </span>
-                          </div>
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-gray-400">Tipo:</span>
-                            <span className="text-white font-semibold">
-                              {paymentConfig.bankTransfer.accountType}
-                            </span>
-                          </div>
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-gray-400">Titular / RIF:</span>
-                            <div className="flex items-center gap-1.5">
-                              <span className="text-gray-200 text-right">
-                                {paymentConfig.bankTransfer.holderName} ({paymentConfig.bankTransfer.documentId})
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  handleCopyText('tb_rif', paymentConfig.bankTransfer.documentId, 'Cédula / RIF Bancario')
-                                }
-                                title="Copiar Cédula/RIF"
-                                className="p-1 rounded bg-[#212034] hover:bg-[#2c2b44] text-amber-200 cursor-pointer shrink-0"
-                              >
-                                {copiedCard === 'tb_rif' ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
-                              </button>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={() =>
-                          handleCopyText(
-                            'transferencia',
-                            `Transferencia Bancaria - ${paymentConfig.bankTransfer.bankName}\nCuenta (${paymentConfig.bankTransfer.accountType}): ${paymentConfig.bankTransfer.accountNumber}\nTitular: ${paymentConfig.bankTransfer.holderName}\nC.I./RIF: ${paymentConfig.bankTransfer.documentId}\nMonto: Bs. ${formatBs(checkoutAmountVES)}`,
-                            'Transferencia Bancaria'
-                          )
-                        }
-                        className="w-full py-2 px-3 rounded-xl bg-[#262010] hover:bg-[#362d16] border border-[#d4af37]/50 text-[#f5de8f] text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                      >
-                        {copiedCard === 'transferencia' ? (
-                          <>
-                            <Check className="w-3.5 h-3.5 text-emerald-400" />
-                            <span className="text-emerald-300">Datos Copiados</span>
-                          </>
-                        ) : (
-                          <>
-                            <Copy className="w-3.5 h-3.5" />
-                            <span>Copiar Transferencia</span>
-                          </>
-                        )}
-                      </button>
-                    </div>
-
-                    {/* Card 3: Pagos en Divisas */}
-                    <div className="rounded-xl bg-[#161622] border border-emerald-500/40 p-4 flex flex-col justify-between space-y-3">
-                      <div className="space-y-2.5">
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-2 text-emerald-300 font-bold text-sm">
-                            <DollarSign className="w-4 h-4" />
-                            <span>Pagos en Divisas (USD)</span>
-                          </div>
-                          <span className="text-[10px] font-mono-numbers bg-emerald-950/80 text-emerald-200 border border-emerald-500/40 px-2 py-0.5 rounded">
-                            ${checkoutPlan.priceUSD.toFixed(2)}
-                          </span>
-                        </div>
-
-                        <div className="space-y-2 text-xs border-t border-[#262538] pt-2.5">
-                          <div>
-                            <div className="flex items-center justify-between">
-                              <span className="text-gray-400">Zelle (Correo / Titular):</span>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  handleCopyText('fx_zelle', paymentConfig.foreignCurrency.zelleEmail, 'Correo Zelle')
-                                }
-                                title="Copiar Correo Zelle"
-                                className="p-1 rounded bg-[#212034] hover:bg-[#2c2b44] text-emerald-300 cursor-pointer"
-                              >
-                                {copiedCard === 'fx_zelle' ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
-                              </button>
-                            </div>
-                            <span className="text-white font-semibold break-all block">
-                              {paymentConfig.foreignCurrency.zelleEmail}
-                            </span>
-                            <span className="text-[11px] text-gray-300 block">
-                              Titular: {paymentConfig.foreignCurrency.zelleHolder}
-                            </span>
-                          </div>
-                          <div>
-                            <div className="flex items-center justify-between">
-                              <span className="text-gray-400">Binance Pay (ID / Correo):</span>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  handleCopyText('fx_binance', paymentConfig.foreignCurrency.binanceIdOrEmail, 'Binance Pay')
-                                }
-                                title="Copiar Binance Pay"
-                                className="p-1 rounded bg-[#212034] hover:bg-[#2c2b44] text-emerald-300 cursor-pointer"
-                              >
-                                {copiedCard === 'fx_binance' ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
-                              </button>
-                            </div>
-                            <span className="text-emerald-300 font-semibold break-all block">
-                              {paymentConfig.foreignCurrency.binanceIdOrEmail}
-                            </span>
-                          </div>
-                          <div>
-                            <span className="text-gray-400 block">Efectivo USD:</span>
-                            <span className="text-[11px] text-gray-300">
-                              {paymentConfig.foreignCurrency.cashNotes}
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={() =>
-                          handleCopyText(
-                            'divisas',
-                            `Pagos en Divisas ($${checkoutPlan.priceUSD.toFixed(2)} USD)\nZelle: ${paymentConfig.foreignCurrency.zelleEmail} (${paymentConfig.foreignCurrency.zelleHolder})\nBinance Pay: ${paymentConfig.foreignCurrency.binanceIdOrEmail}\nEfectivo: ${paymentConfig.foreignCurrency.cashNotes}`,
-                            'Pagos en Divisas'
-                          )
-                        }
-                        className="w-full py-2 px-3 rounded-xl bg-emerald-950/60 hover:bg-emerald-900/70 border border-emerald-500/50 text-emerald-200 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                      >
-                        {copiedCard === 'divisas' ? (
-                          <>
-                            <Check className="w-3.5 h-3.5 text-emerald-400" />
-                            <span>Datos Copiados</span>
-                          </>
-                        ) : (
-                          <>
-                            <Copy className="w-3.5 h-3.5" />
-                            <span>Copiar Divisas</span>
-                          </>
-                        )}
-                      </button>
-                    </div>
+                    <span className="text-[11px] font-mono-numbers px-2.5 py-1 rounded-lg bg-sky-950/70 border border-sky-500/40 text-sky-200 shrink-0">
+                      Canal: {SALES_TELEGRAM_PHONE}
+                    </span>
                   </div>
 
-                  {/* Telegram & WhatsApp Support Bar for Payment Reporting */}
-                  <div className="p-3.5 rounded-xl bg-[#151520] border border-sky-500/35 flex flex-wrap items-center justify-between gap-3 text-xs">
-                    <div className="flex items-center gap-2.5">
-                      <Send className="w-4 h-4 text-sky-400 shrink-0" />
-                      <div>
-                        <span className="text-gray-300 font-semibold">
-                          Contacto directo Telegram / Soporte para Reporte de Pago:{' '}
-                        </span>
-                        <strong className="text-sky-300 font-mono-numbers">
-                          {formattedSupportPhone}
-                        </strong>
-                      </div>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <a
-                        href={`https://t.me/+${sanitizedSupportPhone}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold flex items-center gap-1.5"
-                      >
-                        <Send className="w-3.5 h-3.5" />
-                        <span>Abrir Telegram</span>
-                      </a>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          handleCopyText(
-                            'wa_contact',
-                            formattedSupportPhone,
-                            'Número Telegram / Soporte'
-                          )
-                        }
-                        className="px-3 py-1.5 rounded-lg bg-[#1d2336] hover:bg-[#283049] border border-sky-500/40 text-sky-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
-                      >
-                        {copiedCard === 'wa_contact' ? (
-                          <>
-                            <Check className="w-3.5 h-3.5 text-emerald-400" />
-                            <span>Copiado</span>
-                          </>
-                        ) : (
-                          <>
-                            <Copy className="w-3.5 h-3.5" />
-                            <span>Copiar Número</span>
-                          </>
-                        )}
-                      </button>
-                    </div>
+                  <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                    <a
+                      href={telegramDirectUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => handleRegisterBeforeContact('Telegram')}
+                      className="px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold flex items-center gap-1.5 shadow"
+                    >
+                      <Send className="w-4 h-4" />
+                      <span>Pedir Datos de Pago en Telegram</span>
+                    </a>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void handleCopyText(
+                          'telegram_request',
+                          supportRequestMessage,
+                          'Mensaje de solicitud'
+                        )
+                      }
+                      className="px-3.5 py-2.5 rounded-xl bg-[#222133] hover:bg-[#2c2b42] border border-[#3a3854] text-gray-200 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                    >
+                      {copiedCard === 'telegram_request' ? (
+                        <Check className="w-3.5 h-3.5 text-emerald-400" />
+                      ) : (
+                        <Copy className="w-3.5 h-3.5" />
+                      )}
+                      <span>Copiar Solicitud</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('reportar')}
+                      className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#d4af37] to-[#b38f24] hover:brightness-110 text-black text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <span>Ya Pagué · Reportar Referencia</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+
+                  <div className="text-[11px] text-gray-400 pt-2 border-t border-[#262538]">
+                    Soporte alterno configurado:{' '}
+                    <strong className="text-gray-200">{formattedSupportPhone}</strong>
                   </div>
                 </div>
               )}
-
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                <span className="text-xs text-gray-400">
-                  Luego de transferir o realizar el pago, registre su referencia para recibir su
-                  código de licencia.
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('reportar')}
-                  className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#d4af37] to-[#b38f24] hover:brightness-110 text-black text-xs font-bold flex items-center gap-1.5 shadow cursor-pointer"
-                >
-                  <span>Ir a Reportar Pago</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </button>
-              </div>
             </div>
           )}
 
-          {/* TAB 3: REPORTAR PAGO */}
           {activeTab === 'reportar' && (
             <div className="space-y-5">
               <form
@@ -1040,7 +743,7 @@ export const PlanUpgradeModal: React.FC<Props> = ({
                       Reportar Pago y Solicitar Activación
                     </h4>
                     <p className="text-[11px] text-gray-400">
-                      Complete los datos de su operación para validar el pago y emitir su licencia.
+                      Registra tu referencia y envíala por Telegram para recibir tu código.
                     </p>
                   </div>
                   <div className="text-right font-mono-numbers">
@@ -1080,7 +783,8 @@ export const PlanUpgradeModal: React.FC<Props> = ({
                     >
                       {PLANS_LIST.map((p) => (
                         <option key={p.id} value={p.id}>
-                          {p.name} — ${p.priceUSD.toFixed(2)}/mes (Bs. {formatBs(p.priceUSD * safeRate)})
+                          {p.name} — ${p.priceUSD.toFixed(2)}/mes (Bs.{' '}
+                          {formatBs(toRoundedMoney(p.priceUSD * safeRate))})
                         </option>
                       ))}
                     </select>
@@ -1097,11 +801,11 @@ export const PlanUpgradeModal: React.FC<Props> = ({
                       }
                       className="w-full px-3 py-2 rounded-xl bg-[#0e0e16] border border-[#323149] text-white focus:outline-none focus:border-[#d4af37]"
                     >
-                      <option value="pago_movil">Pago Móvil (Bs.)</option>
-                      <option value="transferencia_ves">Transferencia Bancaria (Bs.)</option>
-                      <option value="zelle">Zelle (USD)</option>
-                      <option value="binance_pay">Binance Pay (USDT)</option>
-                      <option value="efectivo_usd">Efectivo en Divisas (USD)</option>
+                      {Object.entries(METHOD_LABELS).map(([key, label]) => (
+                        <option key={key} value={key}>
+                          {label}
+                        </option>
+                      ))}
                     </select>
                   </div>
 
@@ -1113,7 +817,7 @@ export const PlanUpgradeModal: React.FC<Props> = ({
                       type="text"
                       value={referenceNumber}
                       onChange={(e) => setReferenceNumber(e.target.value)}
-                      placeholder="Ej. 00491827 o Confirmación Zelle"
+                      placeholder="Ej. 00491827 o Confirmación"
                       className="w-full px-3 py-2 rounded-xl bg-[#0e0e16] border border-[#323149] text-white font-mono-numbers placeholder-gray-500 focus:outline-none focus:border-[#d4af37]"
                     />
                   </div>
@@ -1135,213 +839,3 @@ export const PlanUpgradeModal: React.FC<Props> = ({
                       Nombre / Empresa
                     </label>
                     <input
-                      type="text"
-                      value={customerName}
-                      onChange={(e) => setCustomerName(e.target.value)}
-                      placeholder="Ej. Inversiones El Ávila, C.A."
-                      className="w-full px-3 py-2 rounded-xl bg-[#0e0e16] border border-[#323149] text-white placeholder-gray-500 focus:outline-none focus:border-[#d4af37]"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-semibold text-gray-300 mb-1">
-                      WhatsApp o Correo de Contacto
-                    </label>
-                    <input
-                      type="text"
-                      value={contactInfo}
-                      onChange={(e) => setContactInfo(e.target.value)}
-                      placeholder="Ej. 0414-123.45.67 o correo@empresa.com"
-                      className="w-full px-3 py-2 rounded-xl bg-[#0e0e16] border border-[#323149] text-white placeholder-gray-500 focus:outline-none focus:border-[#d4af37]"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-semibold text-gray-300 mb-1">
-                    Observaciones adicionales (opcional)
-                  </label>
-                  <input
-                    type="text"
-                    value={reportNotes}
-                    onChange={(e) => setReportNotes(e.target.value)}
-                    placeholder="Banco emisor, RIF para facturación o detalle de entrega"
-                    className="w-full px-3 py-2 rounded-xl bg-[#0e0e16] border border-[#323149] text-white placeholder-gray-500 focus:outline-none focus:border-[#d4af37]"
-                  />
-                </div>
-
-                <div className="flex flex-wrap items-center justify-end gap-2.5 pt-2 border-t border-[#28273b]">
-                  <button
-                    type="submit"
-                    className="px-4 py-2.5 rounded-xl bg-[#252438] hover:bg-[#312f4a] border border-[#3d3b5c] text-white font-bold flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <CheckCircle2 className="w-4 h-4 text-[#d4af37]" />
-                    <span>Registrar Solicitud</span>
-                  </button>
-
-                  <a
-                    href={telegramDirectUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={() => handleRegisterBeforeContact('Telegram')}
-                    className="px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold flex items-center gap-1.5 shadow-lg transition-colors"
-                  >
-                    <Send className="w-4 h-4" />
-                    <span>Enviar por Telegram ({formattedSupportPhone})</span>
-                  </a>
-
-                  <a
-                    href={whatsappUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={() => handleRegisterBeforeContact('WhatsApp')}
-                    className="px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white font-bold flex items-center gap-1.5 transition-colors"
-                  >
-                    <MessageCircle className="w-4 h-4" />
-                    <span>Enviar por WhatsApp</span>
-                  </a>
-                </div>
-              </form>
-
-              {/* Submitted Payment Reports History */}
-              {paymentReports.length > 0 && (
-                <div className="p-4 rounded-xl bg-[#14141e] border border-[#28273b] space-y-2.5 text-xs">
-                  <h5 className="font-bold text-gray-200">
-                    Solicitudes de Pago Registradas ({paymentReports.length})
-                  </h5>
-                  <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
-                    {paymentReports.map((rep) => (
-                      <div
-                        key={rep.id}
-                        className="p-2.5 rounded-lg bg-[#101018] border border-[#252438] flex flex-wrap items-center justify-between gap-2"
-                      >
-                        <div>
-                          <span className="font-bold text-[#f5de8f]">{rep.planName}</span>
-                          <span className="text-gray-400 mx-1.5">•</span>
-                          <span className="text-white">{METHOD_LABELS[rep.method]}</span>
-                          <span className="text-gray-400 mx-1.5">•</span>
-                          <span className="font-mono-numbers text-amber-300">
-                            Ref: {rep.referenceNumber}
-                          </span>
-                          <div className="text-[11px] text-gray-400 mt-0.5">
-                            {rep.customerName} · {rep.contactInfo} · Fecha: {rep.paymentDate}
-                          </div>
-                        </div>
-                        <div className="text-right font-mono-numbers">
-                          <div className="text-white font-bold">${rep.amountUSD.toFixed(2)}</div>
-                          <div className="text-[11px] text-gray-400">
-                            Bs. {formatBs(rep.amountVES)}
-                          </div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* TAB 4: ACTIVAR LICENCIA */}
-          {activeTab === 'licencia' && (
-            <div className="space-y-4">
-              <form
-                onSubmit={handleActivateLicense}
-                className="p-5 rounded-xl bg-[#161622] border border-[#d4af37]/40 space-y-4"
-              >
-                <div className="flex items-start gap-3">
-                  <div className="p-2.5 rounded-xl bg-[#d4af37]/15 text-[#d4af37] border border-[#d4af37]/30 shrink-0">
-                    <KeyRound className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <h4 className="text-sm font-bold text-[#f5de8f]">
-                      Ingresar Código de Licencia
-                    </h4>
-                    <p className="text-xs text-gray-300 mt-0.5 leading-relaxed">
-                      Introduzca el código de activación suministrado tras confirmar su pago para
-                      desbloquear inmediatamente las funciones de su plan en esta sesión.
-                    </p>
-                  </div>
-                </div>
-
-                {licenseError && (
-                  <div className="p-3 rounded-xl bg-red-950/50 border border-red-500/60 text-xs text-red-200">
-                    {licenseError}
-                  </div>
-                )}
-
-                {licenseSuccess && (
-                  <div className="p-3 rounded-xl bg-emerald-950/50 border border-emerald-500/60 text-xs text-emerald-200 flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                    <span>{licenseSuccess}</span>
-                  </div>
-                )}
-
-                <div className="flex flex-col sm:flex-row gap-2.5">
-                  <input
-                    type="text"
-                    value={licenseInput}
-                    onChange={(e) => setLicenseInput(e.target.value.toUpperCase())}
-                    placeholder="Ej. CF-PRO-2026A1"
-                    className="flex-1 px-4 py-2.5 rounded-xl bg-[#0d0d14] border border-[#393752] focus:border-[#d4af37] text-sm font-mono-numbers tracking-wider text-white placeholder-gray-500 focus:outline-none uppercase"
-                  />
-                  <button
-                    type="submit"
-                    className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#d4af37] to-[#b38f24] hover:brightness-110 text-black text-xs font-bold shadow-lg cursor-pointer whitespace-nowrap"
-                  >
-                    Activar Licencia
-                  </button>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2 text-[11px]">
-                  <div className="p-3 rounded-xl bg-[#11111a] border border-sky-500/30 space-y-1">
-                    <div className="font-bold text-sky-300 font-mono-numbers">CF-EMP-...</div>
-                    <div className="text-gray-300">
-                      Desbloquea el plan <strong className="text-white">{PLANS_CATALOG.emprendedor.name}</strong>{' '}
-                      <span className="font-mono-numbers text-sky-200">({PLANS_CATALOG.emprendedor.priceLabel})</span>
-                    </div>
-                  </div>
-                  <div className="p-3 rounded-xl bg-[#11111a] border border-[#d4af37]/40 space-y-1">
-                    <div className="font-bold text-[#f5de8f] font-mono-numbers">CF-PRO-...</div>
-                    <div className="text-gray-300">
-                      Desbloquea el plan <strong className="text-white">{PLANS_CATALOG.empresa_pro.name}</strong>{' '}
-                      <span className="font-mono-numbers text-[#f5de8f]">({PLANS_CATALOG.empresa_pro.priceLabel})</span>
-                    </div>
-                  </div>
-                  <div className="p-3 rounded-xl bg-[#11111a] border border-emerald-500/35 space-y-1">
-                    <div className="font-bold text-emerald-300 font-mono-numbers">CF-FIRMA-...</div>
-                    <div className="text-gray-300">
-                      Desbloquea el plan <strong className="text-white">{PLANS_CATALOG.firma_contable.name}</strong>{' '}
-                      <span className="font-mono-numbers text-emerald-200">({PLANS_CATALOG.firma_contable.priceLabel})</span>
-                    </div>
-                  </div>
-                </div>
-              </form>
-
-              {activeLicense && (
-                <div className="p-4 rounded-xl bg-[#122019] border border-emerald-500/40 flex flex-wrap items-center justify-between gap-3 text-xs">
-                  <div className="space-y-0.5">
-                    <div className="text-emerald-300 font-bold flex items-center gap-1.5">
-                      <CheckCircle2 className="w-4 h-4" />
-                      <span>Licencia Activa Registrada</span>
-                    </div>
-                    <div className="text-gray-200 font-mono-numbers">
-                      Código: <strong>{activeLicense.code}</strong> · Plan:{' '}
-                      <strong>{PLANS_CATALOG[activeLicense.planId]?.name}</strong>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleClearLicense}
-                    className="px-3 py-1.5 rounded-lg bg-[#1d2c25] hover:bg-red-950/60 border border-emerald-500/30 hover:border-red-500/40 text-gray-300 hover:text-red-200 text-[11px] font-semibold cursor-pointer"
-                  >
-                    Desvincular Código
-                  </button>
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-};
